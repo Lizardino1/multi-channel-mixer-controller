@@ -705,8 +705,6 @@ server.on("/enviaFormulation", HTTP_POST, []() { //Rota que recebe as formulaç�
 
         saveFormulationToConfig(selectedFormulation);
 
-        server.send(200, "text/plain", "Formulação salva no config.txt");
-
         Serial.println("Formulação selecionada:");
         serializeJsonPretty(selectedFormulation, Serial);
 
