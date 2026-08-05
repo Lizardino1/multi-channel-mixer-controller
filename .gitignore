@@ -1,0 +1,28 @@
+# Credenciais e configurações locais
+**/secrets.h
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependências e builds do frontend
+**/node_modules/
+web/dist/
+
+# Builds de firmware
+**/build/
+*.bin
+*.elf
+
+# Visual Studio Code e outras IDEs
+.vscode/
+.idea/
+
+# Arquivos do Windows e macOS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Arquivos temporários
+*.log
+*.tmp
+*.zip
