@@ -1,0 +1,81 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-build:
+    name: Build Vue frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: web
+        run: npm run build
+
+      - name: Verify build output
+        run: test -f web/dist/index.html
+
+      - name: Upload frontend artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: vue-spiffs-build
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  firmware-build:
+    name: Compile ESP32 Arduino firmware
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Create CI-only secrets header
+        run: >-
+          cp
+          firmware/esp32-arduino/mixer_controller/secrets.example.h
+          firmware/esp32-arduino/mixer_controller/secrets.h
+
+      - name: Compile sketch
+        uses: arduino/compile-sketches@v1
+        with:
+          cli-version: 1.5.1
+          fqbn: esp32:esp32:esp32
+          platforms: |
+            - name: esp32:esp32
+              version: 3.3.11
+              source-url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          libraries: |
+            - name: ArduinoJson
+              version: 6.21.6
+          sketch-paths: |
+            - firmware/esp32-arduino/mixer_controller
+          enable-warnings-report: true
+          verbose: true
