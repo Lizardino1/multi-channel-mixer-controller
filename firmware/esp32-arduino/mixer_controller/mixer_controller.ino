@@ -86,7 +86,7 @@ void updateMotorTest() { //Atualiza o TESTE dos motores DC
                 // Verificar se passou por todos os canais ledcWriteChannel(ledcChannel, 0);
                 if (currentChannel >= MAX_CHANNELS) {
                     motorTestRunning = false;
-                    server.send(200, "application/json", "{\"status\":\"success\",\"message\":\"Teste Finalizado\"}");
+                    Serial.println("Teste dos motores finalizado");
                 }
             }
         }
@@ -541,6 +541,10 @@ server.on("/calibration", HTTP_POST, []() {
 //
 server.on("/MotorStop", HTTP_GET, []() {// Rota para interromper o funcionamento dos motores
     // Desliga todos os canais
+    motorTestRunning = false;
+    intensity = 0;
+    direction = 1;
+currentChannel = 0;
     for (int channel = 0; channel < MAX_CHANNELS; channel++) {
          ledcWriteChannel(channel, 0);
                     onTime[channel] = 0;
@@ -585,22 +589,28 @@ server.on("/MotorStop", HTTP_GET, []() {// Rota para interromper o funcionamento
    });
 //
 //
- server.on("/MotorTest", HTTP_GET, []() {
- 
-        if (!motorTestRunning) {
-        motorTestRunning = true;
-        intensity = 0;
-        direction = 1;
-        currentChannel = 0;
-        lastUpdateTime = millis();
-        server.send(200, "application/json", "{\"status\":\"success\",\"message\":\"Teste Iniciado\"}");
-    } else {
-        server.send(200, "application/json", "{\"status\":\"error\",\"message\":\"Teste já em execução\"}");
+server.on("/MotorTest", HTTP_GET, []() {
+    if (motorTestRunning) {
+        server.send(
+            409,
+            "application/json",
+            "{\"status\":\"error\",\"message\":\"Teste já em execução\"}"
+        );
+        return;
     }
-  
 
-    server.send(200, "application/json", "{\"status\":\"success\",\"message\":\"Teste Finalizado\"}");
-   });
+    motorTestRunning = true;
+    intensity = 0;
+    direction = 1;
+    currentChannel = 0;
+    lastUpdateTime = millis();
+
+    server.send(
+        202,
+        "application/json",
+        "{\"status\":\"success\",\"message\":\"Teste iniciado\"}"
+    );
+});
 //
 //
  server.on("/saveConfig", HTTP_POST, []() {//Rota que recebe e atualiza configurações do servidor
