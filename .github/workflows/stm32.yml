@@ -1,5 +1,5 @@
 name: STM32 Controller
-
+# Reproducible STM32G474CEU6 firmware build
 on:
   push:
     branches:
