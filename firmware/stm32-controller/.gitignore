@@ -1,0 +1,22 @@
+# Local CMake build state
+build/
+Debug/
+Release/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+build.ninja
+.ninja_*
+compile_commands.json
+
+# Firmware artifacts
+*.elf
+*.bin
+*.hex
+*.map
+*.su
+
+# Per-user configuration
+CMakeUserPresets.json
+.vscode/
+.idea/
