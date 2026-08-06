@@ -1,0 +1,36 @@
+name: ESP-IDF Gateway
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "firmware/esp32-gateway/**"
+      - ".github/workflows/esp-idf.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "firmware/esp32-gateway/**"
+      - ".github/workflows/esp-idf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ESP-IDF gateway
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.0.2
+          target: esp32
+          path: firmware/esp32-gateway
+          command: idf.py build && idf.py size
