@@ -1,0 +1,75 @@
+name: STM32 Controller
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "firmware/stm32-controller/**"
+      - ".github/workflows/stm32.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "firmware/stm32-controller/**"
+      - ".github/workflows/stm32.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build STM32 controller
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Arm GNU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            cmake \
+            ninja-build \
+            gcc-arm-none-eabi \
+            binutils-arm-none-eabi \
+            libnewlib-arm-none-eabi
+
+      - name: Show tool versions
+        run: |
+          arm-none-eabi-gcc --version
+          arm-none-eabi-size --version
+          cmake --version
+          ninja --version
+
+      - name: Configure STM32 controller
+        run: |
+          cmake \
+            -S firmware/stm32-controller \
+            -B build/stm32-controller \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/firmware/stm32-controller/cmake/gcc-arm-none-eabi.cmake" \
+            -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build STM32 controller
+        run: |
+          cmake --build build/stm32-controller --parallel
+
+      - name: Report memory usage
+        run: |
+          arm-none-eabi-size \
+            build/stm32-controller/stm32-controller.elf
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stm32-controller-debug
+          path: |
+            build/stm32-controller/stm32-controller.elf
+            build/stm32-controller/stm32-controller.map
+          if-no-files-found: error
+          retention-days: 7
