@@ -1,78 +1,154 @@
 # Multi-Channel Mixer Controller
 
-Sistema embarcado para controle de um misturador/dosador de insumos com até seis canais e interface Web responsiva.
+Portfolio firmware for a six-channel mixer/doser split across two MCUs:
 
-## Estado atual
+```text
+Browser / embedded UI
+        |
+        | HTTP
+        v
+ESP32 gateway (ESP-IDF 6.0.2)
+        |
+        | UART TTL 3.3 V, 115200 8N1
+        | binary protocol v1
+        v
+STM32G474CEU6 controller (170 MHz + FreeRTOS)
+        |
+        +-- process state machine
+        +-- recipe validation
+        +-- channel setpoints
+        +-- fail-safe link handling
+        +-- actuator abstraction
+```
 
-Este repositório começa com o baseline funcional desenvolvido com:
+The ESP32 is the connectivity/UI gateway. The STM32 is the process authority. HTTP success is never treated as physical actuation confirmation; every process command is acknowledged by the controller protocol. A gateway heartbeat keeps the MCU link alive independently of whether a browser is open.
 
-- ESP32;
-- Arduino Framework;
-- servidor Web embarcado;
-- armazenamento SPIFFS;
-- frontend em Vue 3;
-- controle de até seis canais PWM.
+## Final project scope
 
-O projeto será progressivamente migrado para uma arquitetura composta por:
+Implemented:
 
-- ESP32 com ESP-IDF para conectividade e interface Web;
-- STM32 para controle determinístico de processo;
-- protocolo de comunicação versionado entre os controladores;
-- testes automatizados e CI/CD.
+- ESP32 SoftAP and embedded web interface;
+- HTTP status, recipe and batch-control endpoints;
+- versioned binary protocol shared in pure C;
+- CRC-16/CCITT-FALSE, sequence numbers and incremental parser;
+- UART transport between ESP32 and STM32;
+- STM32 process states: `IDLE`, `READY`, `RUNNING`, `PAUSED`, `COMPLETE`, `FAULT`;
+- six-channel recipe validation;
+- gateway heartbeat independent of the browser and communication-loss fail-safe while a batch is active;
+- reproducible ESP-IDF and STM32 builds;
+- host protocol tests and GitHub Actions;
+- legacy Arduino baseline preserved under `firmware/legacy/`.
 
-## Estrutura
+Deliberately out of scope:
 
-- `firmware/esp32-arduino/mixer_controller`: firmware Arduino atual;
-- `firmware/esp32-arduino/mixer_controller/data`: frontend compilado para SPIFFS;
-- `web`: código-fonte Vue 3.
+- CAN / RS-485;
+- OTA;
+- cloud services;
+- safety certification;
+- a production motor/drive electrical backend.
 
-## Configuração local do Wi-Fi
+The actuator electrical interface was never specified, so the STM32 ships with a safe no-output backend in `firmware/stm32-controller/App/Src/controller_outputs.c`. The process logic is complete, but real motors must not be connected until that backend is replaced and validated for the actual drivers, interlocks and E-stop circuit.
 
-O firmware utiliza um arquivo local para armazenar as credenciais da rede.
+## Repository structure
 
-1. Entre na pasta:
+```text
+firmware/
+  esp32-gateway/          ESP-IDF gateway + embedded UI image
+  stm32-controller/       STM32G474CEU6 + FreeRTOS controller
+  legacy/esp32-arduino/   sanitized historical prototype
+shared/
+  controller-protocol/    platform-independent C protocol + host tests
+web/                      Vue 3 development UI
+.github/workflows/        frontend, ESP-IDF, STM32 and protocol CI
+tools/                    local STM32 build helper
+```
 
-   firmware/esp32-arduino/mixer_controller
+## Controller protocol v1
 
-2. Copie o arquivo:
+Frame:
 
-   secrets.example.h
+| Offset | Field | Size |
+|---:|---|---:|
+| 0 | Magic `0xA5` | 1 |
+| 1 | Magic `0x5A` | 1 |
+| 2 | Major version | 1 |
+| 3 | Minor version | 1 |
+| 4 | Message type | 1 |
+| 5 | Flags | 1 |
+| 6 | Sequence | 2 |
+| 8 | Payload length | 2 |
+| 10 | Payload | 0..256 |
+| var | CRC-16/CCITT-FALSE | 2 |
 
-3. Renomeie a cópia para:
+Messages implemented: `PING`, `PONG`, `GET_STATUS`, `STATUS`, `LOAD_RECIPE`, `START_BATCH`, `PAUSE_BATCH`, `RESUME_BATCH`, `ABORT_BATCH`, `ACK`, `NACK`, and `FAULT`.
 
-   secrets.h
+No C struct is transmitted directly. Serialization is explicit and little-endian.
 
-4. Informe o SSID e a senha da rede no arquivo criado.
+## Reference wiring
 
-O arquivo secrets.h é ignorado pelo Git e não deve ser enviado ao repositório.
+```text
+ESP32 GPIO17 (TX)  -> STM32 PA3 / USART2_RX
+ESP32 GPIO16 (RX)  <- STM32 PA2 / USART2_TX
+GND                --- GND
+```
 
-## Compilação do baseline
+Use 3.3 V TTL only. Default baud rate: 115200, 8 data bits, no parity, 1 stop bit.
 
-O firmware atual é compilado pela Arduino IDE e utiliza:
+## ESP32
 
-- ESP32 Arduino Framework;
-- SPIFFS;
-- WiFi;
-- WebServer;
-- ArduinoJson.
+Target: classic ESP32, ESP-IDF v6.0.2.
 
-A pasta data contém a versão compilada do frontend que deve ser gravada no SPIFFS do ESP32.
+The gateway starts a local access point named `MixerController` by default and serves the embedded UI at:
 
-As versões exatas da placa, do pacote ESP32 e das bibliotecas serão documentadas após a validação completa do ambiente atual.
+```text
+http://192.168.4.1/
+```
 
-## Situação do projeto
+Default demo password: `mixer-demo`. Change it with `idf.py menuconfig` before deployment.
 
-Este primeiro estado representa o protótipo AS-IS sanitizado.
+Build:
 
-As próximas etapas serão registradas em commits separados, incluindo:
+```powershell
+cd firmware/esp32-gateway
+idf.py set-target esp32
+idf.py build
+idf.py size
+```
 
-- correções dos handlers HTTP;
-- remoção de alocações e tasks temporárias;
-- validação das operações de arquivo e JSON;
-- desacoplamento entre servidor Web e controle dos motores;
-- migração progressiva para ESP-IDF;
-- integração futura com o controlador STM32.
+The build also generates the `www` SPIFFS image, and `idf.py flash` flashes it together with the application.
 
-## Aviso
+## STM32
 
-Este projeto está em processo de profissionalização e ainda não representa um produto industrial certificado ou adequado para aplicações de segurança.
+Target: STM32G474CEU6, HSI16 + PLL, 170 MHz, FreeRTOS/CMSIS-RTOS v2.
+
+On Windows, use the local staging/build script:
+
+```powershell
+.\tools\build-stm32.ps1
+```
+
+The application layer lives in `firmware/stm32-controller/App/`, outside the CubeMX-generated source areas.
+
+## Host protocol tests
+
+```bash
+cmake -S shared/controller-protocol -B build/protocol -G Ninja
+cmake --build build/protocol
+ctest --test-dir build/protocol --output-on-failure
+```
+
+## HTTP API
+
+- `GET /api/health`
+- `GET /api/status`
+- `POST /api/recipe?id=<id>&duration_ms=<ms>&ch1=<0..1000>...&ch6=<0..1000>`
+- `POST /api/batch/start?id=<recipe_id>`
+- `POST /api/batch/pause`
+- `POST /api/batch/resume`
+- `POST /api/batch/abort`
+
+Channel values are permille (`0..1000`) in the API/protocol; the UI presents them as percentages.
+
+## Validation boundary
+
+This repository demonstrates the firmware architecture and software control path. Hardware runtime behavior is not claimed without the target boards, actual motor/drive electronics, sensors, physical interlocks and E-stop circuit.

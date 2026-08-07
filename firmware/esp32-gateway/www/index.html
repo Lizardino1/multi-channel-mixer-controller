@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Multi-Channel Mixer Controller</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b0f14;color:#ecf2f8}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(circle at top,#192330 0,#0b0f14 48%)}button,input{font:inherit}button{border:1px solid #344254;border-radius:10px;background:#1a2430;color:#eef5fb;padding:11px 15px;cursor:pointer}button:disabled{opacity:.35;cursor:not-allowed}button.primary{background:#1f6f5f;border-color:#2d927f}button.danger{background:#5c2529;border-color:#9b4248}.shell{width:min(1120px,calc(100% - 32px));margin:auto;padding:32px 0}.header,.card-title{display:flex;align-items:center;justify-content:space-between;gap:18px}.header{margin-bottom:24px}h1{margin:5px 0 0;font-size:clamp(1.65rem,3vw,2.45rem)}h2{margin:0;font-size:1.1rem}.eyebrow{margin:0;font-size:.72rem;font-weight:800;letter-spacing:.16em;color:#8191a4}.connection{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #2c3949;border-radius:999px;font-size:.86rem}.dot{width:9px;height:9px;border-radius:50%;background:#ed6670}.online .dot{background:#4bd39a;box-shadow:0 0 12px #4bd39a80}.grid{display:grid;gap:18px}.card{border:1px solid #263241;background:#111821e8;border-radius:16px;padding:20px}.status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}.status-grid div{background:#0c1219;border:1px solid #202c39;border-radius:12px;padding:14px}.status-grid span{display:block;color:#7e8da0;font-size:.75rem;margin-bottom:6px}.recipe-meta{display:flex;gap:10px}.recipe-meta label,.channel{color:#8d9bae;font-size:.75rem}.recipe-meta input,.channel input{width:120px;display:block;margin-top:6px;background:#0a1016;border:1px solid #2a3746;color:#f2f7fb;border-radius:9px;padding:10px}.channels{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.channel{border:1px solid #263241;border-radius:12px;padding:13px}.channel-value{display:flex;align-items:center;gap:8px}.channel input{width:100%;font-size:1.05rem}.channel b{color:#7f90a4}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.message{min-height:24px;color:#8ad4b7;margin:14px 2px}.message.error{color:#ff8d95}footer{color:#647386;font-size:.78rem;border-top:1px solid #202a36;padding-top:16px}@media(max-width:720px){.header,.card-title{align-items:flex-start;flex-direction:column}.status-grid{grid-template-columns:repeat(2,1fr)}.channels{grid-template-columns:repeat(2,1fr)}.recipe-meta{width:100%}.recipe-meta label{flex:1}.recipe-meta input{width:100%}}@media(max-width:460px){.status-grid,.channels{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="header">
+    <div><p class="eyebrow">MULTI-CHANNEL MIXER</p><h1>Controlador de Processo</h1></div>
+    <div id="connection" class="connection"><span class="dot"></span><span id="connectionText">Controlador offline</span></div>
+  </header>
+  <section class="grid">
+    <article class="card">
+      <div class="card-title"><h2>Estado</h2><button id="refresh">Atualizar</button></div>
+      <div class="status-grid">
+        <div><span>Processo</span><strong id="state">OFFLINE</strong></div>
+        <div><span>Receita</span><strong id="recipeStatus">#0</strong></div>
+        <div><span>Tempo</span><strong id="elapsed">0 s</strong></div>
+        <div><span>Falha</span><strong id="fault">0</strong></div>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-title">
+        <div><p class="eyebrow">RECEITA</p><h2>Setpoints</h2></div>
+        <div class="recipe-meta">
+          <label>ID<input id="recipeId" type="number" value="1" min="1"></label>
+          <label>Duração (s)<input id="duration" type="number" value="60" min="1" max="86400"></label>
+        </div>
+      </div>
+      <div id="channels" class="channels"></div>
+      <div class="actions">
+        <button id="load" class="primary">Carregar receita</button>
+        <button id="start">Iniciar</button>
+        <button id="pause">Pausar</button>
+        <button id="resume">Retomar</button>
+        <button id="abort" class="danger">Abortar</button>
+      </div>
+    </article>
+  </section>
+  <p id="message" class="message">Pronto.</p>
+  <footer>ESP32 = conectividade/interface. STM32 = autoridade do processo. UART TTL 3,3 V.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);let current={};let busy=false;
+for(let i=1;i<=6;i++){const l=document.createElement('label');l.className='channel';l.innerHTML=`<span>Canal ${i}</span><div class="channel-value"><input id="ch${i}" type="number" min="0" max="100" step="0.1" value="${i<=4?50:0}"><b>%</b></div>`;$('channels').appendChild(l)}
+async function request(path,options={}){const r=await fetch(path,options);const p=await r.json();if(!r.ok||p.ok===false)throw new Error(p.error||`HTTP ${r.status}`);return p}
+function setMessage(t,e=false){$('message').textContent=t;$('message').classList.toggle('error',e)}
+function render(){const online=!!current.state;$('connection').classList.toggle('online',online);$('connectionText').textContent=online?'Controlador online':'Controlador offline';$('state').textContent=current.state||'OFFLINE';$('recipeStatus').textContent='#'+(current.recipe_id||0);$('elapsed').textContent=Math.floor((current.elapsed_ms||0)/1000)+' s';$('fault').textContent=current.fault||0;const s=current.state;$('load').disabled=busy||s==='RUNNING'||s==='PAUSED';$('start').disabled=busy||s!=='READY';$('pause').disabled=busy||s!=='RUNNING';$('resume').disabled=busy||s!=='PAUSED';$('abort').disabled=busy||!['READY','RUNNING','PAUSED','COMPLETE'].includes(s)}
+async function refresh(){try{current=await request('/api/status');}catch{current={}}render()}
+function recipeQuery(){const q=new URLSearchParams({id:$('recipeId').value,duration_ms:String(Math.round(Number($('duration').value)*1000))});for(let i=1;i<=6;i++){const v=Math.min(100,Math.max(0,Number($(`ch${i}`).value)||0));q.set(`ch${i}`,String(Math.round(v*10)))}return q.toString()}
+async function action(label,fn){busy=true;render();try{await fn();setMessage(label+': OK');await refresh()}catch(e){setMessage(label+': '+e.message,true)}finally{busy=false;render()}}
+$('refresh').onclick=refresh;$('load').onclick=()=>action('Carregar receita',()=>request('/api/recipe?'+recipeQuery(),{method:'POST'}));$('start').onclick=()=>action('Iniciar lote',()=>request('/api/batch/start?id='+encodeURIComponent($('recipeId').value),{method:'POST'}));$('pause').onclick=()=>action('Pausar lote',()=>request('/api/batch/pause',{method:'POST'}));$('resume').onclick=()=>action('Retomar lote',()=>request('/api/batch/resume',{method:'POST'}));$('abort').onclick=()=>action('Abortar lote',()=>request('/api/batch/abort',{method:'POST'}));refresh();setInterval(refresh,1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+menu "Mixer Gateway"
+
+config MIXER_AP_SSID
+    string "Wi-Fi access point SSID"
+    default "MixerController"
+
+config MIXER_AP_PASSWORD
+    string "Wi-Fi access point password"
+    default "mixer-demo"
+    help
+        Demo/default password for the local controller AP. Change it before deployment.
+        Passwords shorter than 8 characters select an open access point.
+
+config MIXER_AP_CHANNEL
+    int "Wi-Fi access point channel"
+    range 1 13
+    default 1
+
+config MIXER_UART_TX_GPIO
+    int "Controller UART TX GPIO"
+    range 0 39
+    default 17
+
+config MIXER_UART_RX_GPIO
+    int "Controller UART RX GPIO"
+    range 0 39
+    default 16
+
+config MIXER_UART_BAUD
+    int "Controller UART baud rate"
+    default 115200
+
+endmenu
