@@ -1,3 +1,5 @@
+<img width="1600" height="1204" alt="3343a244-594b-409d-9be4-6eaa13033890" src="https://github.com/user-attachments/assets/bbca7e4c-3714-43ea-b103-a36a1636dcdd" />
+<img width="1600" height="900" alt="fb3bd44a-3b86-4e0c-a642-c132e0a2b59a" src="https://github.com/user-attachments/assets/339914cd-d854-49aa-a43b-0fd0f9e1c988" />
 # Multi-Channel Mixer Controller
 
 Portfolio firmware for a six-channel mixer/doser split across two MCUs:
