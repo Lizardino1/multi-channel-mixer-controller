@@ -7,12 +7,14 @@ on:
     paths:
       - "firmware/esp32-gateway/**"
       - ".github/workflows/esp-idf.yml"
+      - "shared/controller-protocol/**"
   pull_request:
     branches:
       - main
     paths:
       - "firmware/esp32-gateway/**"
       - ".github/workflows/esp-idf.yml"
+      - "shared/controller-protocol/**"
   workflow_dispatch:
 
 permissions:

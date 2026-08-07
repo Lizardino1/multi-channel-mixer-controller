@@ -37,6 +37,9 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
+# Shared controller protocol (same C library used by ESP32 and host tests)
+add_subdirectory(../../shared/controller-protocol ${CMAKE_BINARY_DIR}/controller-protocol EXCLUDE_FROM_ALL)
+
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined library search paths
@@ -44,17 +47,22 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user sources here
+    App/Src/controller_app.c
+    App/Src/controller_outputs.c
+    App/Src/controller_transport.c
+    App/Src/process_engine.c
+    Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart.c
+    Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart_ex.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined include paths
+    App/Inc
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined symbols
+    HAL_UART_MODULE_ENABLED
 )
 
 # Remove wrong libob.a library dependency when using cpp files
@@ -63,6 +71,5 @@ list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)
 # Add linked libraries
 target_link_libraries(${CMAKE_PROJECT_NAME}
     stm32cubemx
-
-    # Add user defined libraries
+    mixer_protocol
 )

@@ -3,6 +3,8 @@ const webpack = require('webpack');
 
 module.exports = defineConfig({
   transpileDependencies: true,
+  filenameHashing: true,
+  productionSourceMap: false,
   configureWebpack: {
     plugins: [
       new webpack.DefinePlugin({
@@ -10,14 +12,12 @@ module.exports = defineConfig({
       }),
     ],
   },
-    devServer: {
-      proxy: {
-        "/api": {
-          target: "http://192.168.1.173", // IP do ESP32
-          changeOrigin: true,
-          pathRewrite: { "^/api": "" },
-        },
+  devServer: {
+    proxy: {
+      '/api': {
+        target: process.env.VUE_APP_DEV_GATEWAY || 'http://192.168.4.1',
+        changeOrigin: true,
       },
     },
-  
+  },
 });

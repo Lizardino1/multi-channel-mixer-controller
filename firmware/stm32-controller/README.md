@@ -1,44 +1,30 @@
-# STM32 Process Controller
+# STM32 Controller
 
-Firmware for the deterministic process-control side of the multi-channel
-mixer controller.
+Target: STM32G474CEU6, Cortex-M4F at 170 MHz, FreeRTOS/CMSIS-RTOS v2.
 
-## Target
+The application layer lives in `App/` and is kept outside the STM32CubeMX-generated areas. It implements:
 
-- Reference board: WeAct Studio STM32G4 Core Board
-- MCU: STM32G474CEU6
-- Core: Arm Cortex-M4F
-- Flash: 512 KB
-- SRAM: 128 KB
-- Toolchain: GNU Tools for STM32
-- Build system: CMake and Ninja
-- RTOS: FreeRTOS with CMSIS-RTOS v2
+- binary controller protocol v1;
+- deterministic recipe state machine (`IDLE`, `READY`, `RUNNING`, `PAUSED`, `COMPLETE`, `FAULT`);
+- recipe validation for six channels;
+- communication-loss fail-safe;
+- UART transport at 115200 8N1;
+- explicit actuator abstraction.
 
-## Architecture role
+## UART reference mapping
 
-The STM32 controller is the authority for:
+- STM32 USART2 TX: PA2
+- STM32 USART2 RX: PA3
+- 3.3 V TTL, common ground
 
-- process state machine;
-- recipe execution;
-- channel control;
-- timing;
-- interlocks;
-- fault handling;
-- watchdog supervision;
-- command validation;
-- safe-state behavior.
+## Actuator boundary
 
-The ESP32 gateway handles connectivity and user-interface services. Commands
-received through the gateway must be validated and acknowledged by the STM32
-controller before they are considered executed.
+The electrical motor/driver interface was never specified. `controller_outputs.c` therefore keeps a safe no-output backend while preserving validated logical setpoints and all process/state behavior. Do not connect production actuators until this backend is replaced with hardware-specific PWM/driver code and validated on the actual machine.
 
-## Clock configuration
+## Build
 
-- Source: internal HSI16 oscillator
-- PLL: `16 MHz / 4 * 85 / 2`
-- SYSCLK: 170 MHz
-- HCLK: 170 MHz
-- APB1: 170 MHz
-- APB2: 170 MHz
-- HAL timebase: TIM6
-- RTOS tick: SysTick
+From the repository root on Windows:
+
+```powershell
+.\tools\build-stm32.ps1
+```

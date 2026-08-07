@@ -1,0 +1,37 @@
+name: Controller Protocol
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "shared/controller-protocol/**"
+      - ".github/workflows/protocol.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "shared/controller-protocol/**"
+      - ".github/workflows/protocol.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Host protocol tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S shared/controller-protocol -B build/protocol -G Ninja
+
+      - name: Build
+        run: cmake --build build/protocol
+
+      - name: Test
+        run: ctest --test-dir build/protocol --output-on-failure
